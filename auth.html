@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Вход — Портал педагога</title>
+<script>
+// Проверяем: если уже есть сессия — спрашиваем PIN (не перекидываем на главную)
+(function(){
+  const t = localStorage.getItem('psess_token') || sessionStorage.getItem('psess_token');
+  const u = sessionStorage.getItem('psess_user');
+  if (t && u) {
+    // Токен есть — покажем PIN экран для быстрого входа
+    window._hasSavedSession = true;
+    try { window._savedUser = JSON.parse(u); } catch(e) {}
+  }
+})();
+</script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{
+  min-height:100vh;
+  background:linear-gradient(135deg,#060d1a 0%,#0d1829 50%,#060d1a 100%);
+  font-family:'Segoe UI',system-ui,sans-serif;
+  display:flex;align-items:center;justify-content:center;
+  padding:16px;overflow-x:hidden;
+}
+
+/* ── ФОН ── */
+.bg-orbs{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.orb{position:absolute;border-radius:50%;filter:blur(80px);animation:floatOrb 8s ease-in-out infinite}
+.orb1{width:350px;height:350px;background:rgba(25,118,210,0.2);top:-80px;left:-80px;animation-delay:0s}
+.orb2{width:280px;height:280px;background:rgba(124,58,237,0.15);bottom:-60px;right:-60px;animation-delay:-3s}
+.orb3{width:200px;height:200px;background:rgba(5,150,105,0.1);top:40%;left:50%;animation-delay:-5s}
+@keyframes floatOrb{
+  0%,100%{transform:translate(0,0) scale(1)}
+  33%{transform:translate(15px,-15px) scale(1.05)}
+  66%{transform:translate(-10px,10px) scale(0.95)}
+}
+
+/* ── КАРТОЧКА ── */
+.card{
+  position:relative;z-index:1;
+  width:100%;max-width:400px;
+  background:rgba(255,255,255,0.05);
+  border:1px solid rgba(255,255,255,0.1);
+  border-radius:24px;padding:36px 30px;
+  backdrop-filter:blur(20px);
+  box-shadow:0 24px 64px rgba(0,0,0,0.5),inset 0 1px 0 rgba(255,255,255,0.07);
+  animation:slideUp .4s ease;
+}
+@keyframes slideUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── ЛОГОТИП ── */
+.logo{text-align:center;margin-bottom:24px}
+.logo-emoji{font-size:44px;display:block;margin-bottom:8px;
+  filter:drop-shadow(0 0 16px rgba(25,118,210,0.6));animation:pulse 3s ease-in-out infinite}
+@keyframes pulse{0%,100%{filter:drop-shadow(0 0 16px rgba(25,118,210,0.6))}
+  50%{filter:drop-shadow(0 0 28px rgba(25,118,210,0.9))}}
+.logo-title{font-size:19px;font-weight:900;color:#fff;letter-spacing:-.3px}
+.logo-sub{font-size:12px;color:rgba(255,255,255,0.4);margin-top:3px}
+
+/* ── ТАБЫ ── */
+.tabs{display:flex;background:rgba(255,255,255,0.06);border-radius:12px;padding:3px;gap:3px;margin-bottom:22px}
+.tab-btn{flex:1;padding:9px;border:none;background:none;color:rgba(255,255,255,0.45);
+  font-size:14px;font-weight:700;cursor:pointer;border-radius:10px;transition:all .2s;font-family:inherit}
+.tab-btn.active{background:#1976d2;color:#fff;box-shadow:0 3px 12px rgba(25,118,210,0.4)}
+
+/* ── ПОЛЯ ── */
+.field{margin-bottom:14px}
+.field label{display:block;font-size:11px;font-weight:700;color:rgba(255,255,255,0.4);
+  text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px}
+.input-wrap{position:relative}
+.input-wrap input{
+  width:100%;padding:12px 16px;
+  background:rgba(255,255,255,0.07);
+  border:1.5px solid rgba(255,255,255,0.1);
+  border-radius:12px;color:#fff;font-size:15px;font-family:inherit;
+  outline:none;transition:all .2s;
+}
+.input-wrap input:focus{border-color:#1976d2;background:rgba(25,118,210,0.1);box-shadow:0 0 0 3px rgba(25,118,210,0.15)}
+.input-wrap input.err{border-color:#ef4444!important;box-shadow:0 0 0 3px rgba(239,68,68,0.15)!important}
+.input-wrap input::placeholder{color:rgba(255,255,255,0.2)}
+.eye-btn{position:absolute;right:12px;top:50%;transform:translateY(-50%);
+  background:none;border:none;cursor:pointer;color:rgba(255,255,255,0.3);font-size:17px;padding:4px;transition:color .2s}
+.eye-btn:hover{color:rgba(255,255,255,0.7)}
+
+/* ── ИНДИКАТОР ПАРОЛЯ ── */
+.pwd-bars{display:flex;gap:4px;margin-top:5px}
+.pwd-bar{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,0.08);transition:background .3s}
+.pwd-bar.w{background:#ef4444}.pwd-bar.m{background:#f59e0b}.pwd-bar.s{background:#22c55e}
+
+/* ── КНОПКА ── */
+.btn-main{
+  width:100%;padding:13px;margin-top:4px;
+  background:linear-gradient(135deg,#1976d2,#1565c0);
+  color:#fff;border:none;border-radius:12px;
+  font-size:15px;font-weight:800;cursor:pointer;font-family:inherit;
+  transition:all .2s;display:flex;align-items:center;justify-content:center;gap:8px;
+  box-shadow:0 4px 18px rgba(25,118,210,0.4);
+}
+.btn-main:hover{transform:translateY(-1px);box-shadow:0 6px 22px rgba(25,118,210,0.55)}
+.btn-main:active{transform:scale(.98)}
+.btn-main:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.spin{width:17px;height:17px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;
+  border-radius:50%;animation:spin .7s linear infinite;display:none}
+.btn-main.loading .spin{display:block}
+.btn-main.loading .btn-txt{display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── СООБЩЕНИЕ ── */
+.msg{padding:10px 14px;border-radius:10px;font-size:13px;font-weight:600;
+  margin-top:10px;display:none;animation:fadeMsg .2s ease}
+.msg.err{background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.3);color:#fca5a5}
+.msg.ok{background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.3);color:#86efac}
+.msg.info{background:rgba(25,118,210,0.12);border:1px solid rgba(25,118,210,0.3);color:#93c5fd}
+@keyframes fadeMsg{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── ЭКРАН УСПЕХА ── */
+#screen-success{display:none;text-align:center;padding:8px 0;animation:slideUp .35s ease}
+.suc-icon{font-size:58px;display:block;margin-bottom:12px;animation:popIn .4s cubic-bezier(.34,1.56,.64,1)}
+@keyframes popIn{from{transform:scale(0)}to{transform:scale(1)}}
+.suc-title{font-size:21px;font-weight:900;color:#fff;margin-bottom:6px}
+.suc-sub{font-size:13px;color:rgba(255,255,255,0.5);margin-bottom:18px}
+.progress-bar{height:4px;background:rgba(255,255,255,0.08);border-radius:2px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,#1976d2,#22c55e);width:0%;transition:width 2s linear}
+
+/* ── PIN ЭКРАН ── */
+#screen-pin{display:none;text-align:center;animation:slideUp .35s ease}
+.pin-subtitle{font-size:13px;color:rgba(255,255,255,0.5);margin-bottom:20px}
+.pin-dots{display:flex;gap:14px;justify-content:center;margin-bottom:24px}
+.pin-dot{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,0.25);
+  background:transparent;transition:all .15s}
+.pin-dot.filled{background:#1976d2;border-color:#1976d2;box-shadow:0 0 10px rgba(25,118,210,0.6)}
+.pin-dot.shake{border-color:#ef4444;background:#ef4444;animation:shk .35s ease}
+@keyframes shk{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:240px;margin:0 auto 16px}
+.num-btn{padding:15px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.09);
+  border-radius:14px;color:#fff;font-size:21px;font-weight:700;cursor:pointer;
+  font-family:inherit;transition:all .15s;user-select:none}
+.num-btn:hover{background:rgba(255,255,255,0.12)}
+.num-btn:active{transform:scale(.93);background:rgba(25,118,210,0.2)}
+.pin-link{font-size:12px;color:rgba(255,255,255,0.35);cursor:pointer;margin-top:6px;display:block;transition:color .2s}
+.pin-link:hover{color:rgba(255,255,255,0.6)}
+
+/* ── СОЗДАТЬ PIN ── */
+#screen-setpin{display:none;text-align:center;animation:slideUp .35s ease}
+.setpin-step{font-size:13px;font-weight:700;color:rgba(255,255,255,0.5);margin-bottom:20px}
+
+/* ── ФУТЕР ── */
+.card-footer{text-align:center;margin-top:18px;font-size:11px;color:rgba(255,255,255,0.18)}
+</style>
+</head>
+<body>
+
+<div class="bg-orbs">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+</div>
+
+<div class="card">
+  <div class="logo">
+    <span class="logo-emoji">🎓</span>
+    <div class="logo-title">Цифровой навигатор</div>
+    <div class="logo-sub">г. Петропавловск · СКО</div>
+  </div>
+
+  <!-- ══ ЭКРАН ВХОДА/РЕГИСТРАЦИИ ══ -->
+  <div id="screen-auth">
+    <div class="tabs">
+      <button class="tab-btn active" id="tab-login" onclick="switchTab('login')">Войти</button>
+      <button class="tab-btn" id="tab-reg" onclick="switchTab('reg')">Регистрация</button>
+    </div>
+
+    <!-- ВХОД -->
+    <div id="panel-login">
+      <div class="field">
+        <label>Логин</label>
+        <div class="input-wrap">
+          <input type="text" id="l-login" placeholder="Ваш логин"
+            autocomplete="username" autocapitalize="none" autocorrect="off"
+            onkeydown="if(event.key==='Enter')document.getElementById('l-pwd').focus()">
+        </div>
+      </div>
+      <div class="field">
+        <label>Пароль</label>
+        <div class="input-wrap">
+          <input type="password" id="l-pwd" placeholder="Ваш пароль"
+            autocomplete="current-password"
+            onkeydown="if(event.key==='Enter')doLogin()">
+          <button class="eye-btn" onclick="toggleEye('l-pwd',this)" tabindex="-1">👁</button>
+        </div>
+      </div>
+      <button class="btn-main" id="btn-login" onclick="doLogin()">
+        <span class="btn-txt">Войти в портал →</span>
+        <div class="spin"></div>
+      </button>
+      <div class="msg" id="msg-login"></div>
+    </div>
+
+    <!-- РЕГИСТРАЦИЯ -->
+    <div id="panel-reg" style="display:none">
+      <div class="field">
+        <label>Имя и фамилия</label>
+        <div class="input-wrap">
+          <input type="text" id="r-name" placeholder="Например: Айгуль Сейткали"
+            autocomplete="name"
+            onkeydown="if(event.key==='Enter')document.getElementById('r-login').focus()">
+        </div>
+      </div>
+      <div class="field">
+        <label>Логин</label>
+        <div class="input-wrap">
+          <input type="text" id="r-login" placeholder="Только латиница и цифры"
+            autocomplete="username" autocapitalize="none" autocorrect="off"
+            onkeydown="if(event.key==='Enter')document.getElementById('r-pwd').focus()">
+        </div>
+      </div>
+      <div class="field">
+        <label>Пароль</label>
+        <div class="input-wrap">
+          <input type="password" id="r-pwd" placeholder="Минимум 6 символов"
+            autocomplete="new-password" oninput="checkPwdStr(this.value)"
+            onkeydown="if(event.key==='Enter')document.getElementById('r-pwd2').focus()">
+          <button class="eye-btn" onclick="toggleEye('r-pwd',this)" tabindex="-1">👁</button>
+        </div>
+        <div class="pwd-bars"><div class="pwd-bar" id="pb1"></div><div class="pwd-bar" id="pb2"></div><div class="pwd-bar" id="pb3"></div></div>
+      </div>
+      <div class="field">
+        <label>Повторите пароль</label>
+        <div class="input-wrap">
+          <input type="password" id="r-pwd2" placeholder="Повторите пароль"
+            autocomplete="new-password"
+            onkeydown="if(event.key==='Enter')doRegister()">
+          <button class="eye-btn" onclick="toggleEye('r-pwd2',this)" tabindex="-1">👁</button>
+        </div>
+      </div>
+      <button class="btn-main" id="btn-reg" onclick="doRegister()">
+        <span class="btn-txt">Создать аккаунт →</span>
+        <div class="spin"></div>
+      </button>
+      <div class="msg" id="msg-reg"></div>
+    </div>
+  </div>
+
+  <!-- ══ PIN БЫСТРЫЙ ВХОД ══ -->
+  <div id="screen-pin">
+    <div style="font-size:20px;font-weight:900;color:#fff;margin-bottom:4px">Добро пожаловать! 👋</div>
+    <div class="pin-subtitle">Введите PIN для быстрого входа</div>
+    <div style="font-size:28px;margin-bottom:8px" id="pin-user-emoji">😊</div>
+    <div style="font-size:15px;font-weight:700;color:rgba(255,255,255,0.7);margin-bottom:16px" id="pin-user-name"></div>
+    <div class="pin-dots" id="pin-dots">
+      <div class="pin-dot" id="pd0"></div>
+      <div class="pin-dot" id="pd1"></div>
+      <div class="pin-dot" id="pd2"></div>
+      <div class="pin-dot" id="pd3"></div>
+    </div>
+    <div class="numpad">
+      <button class="num-btn" onclick="pinPress('1')">1</button>
+      <button class="num-btn" onclick="pinPress('2')">2</button>
+      <button class="num-btn" onclick="pinPress('3')">3</button>
+      <button class="num-btn" onclick="pinPress('4')">4</button>
+      <button class="num-btn" onclick="pinPress('5')">5</button>
+      <button class="num-btn" onclick="pinPress('6')">6</button>
+      <button class="num-btn" onclick="pinPress('7')">7</button>
+      <button class="num-btn" onclick="pinPress('8')">8</button>
+      <button class="num-btn" onclick="pinPress('9')">9</button>
+      <button class="num-btn" style="font-size:14px;color:rgba(255,255,255,0.4)" onclick="pinClear()">✕</button>
+      <button class="num-btn" onclick="pinPress('0')">0</button>
+      <button class="num-btn" style="font-size:20px" onclick="pinBack()">⌫</button>
+    </div>
+    <div class="msg" id="msg-pin"></div>
+    <span class="pin-link" onclick="forceLogout()">Выйти / Сменить аккаунт</span>
+  </div>
+
+  <!-- ══ СОЗДАТЬ PIN ══ -->
+  <div id="screen-setpin">
+    <div style="font-size:20px;font-weight:900;color:#fff;margin-bottom:4px">Создайте PIN 🔐</div>
+    <div class="setpin-step" id="setpin-step">Придумайте PIN-код из 4 цифр</div>
+    <div class="pin-dots" id="setpin-dots">
+      <div class="pin-dot" id="spd0"></div>
+      <div class="pin-dot" id="spd1"></div>
+      <div class="pin-dot" id="spd2"></div>
+      <div class="pin-dot" id="spd3"></div>
+    </div>
+    <div class="numpad">
+      <button class="num-btn" onclick="setpinPress('1')">1</button>
+      <button class="num-btn" onclick="setpinPress('2')">2</button>
+      <button class="num-btn" onclick="setpinPress('3')">3</button>
+      <button class="num-btn" onclick="setpinPress('4')">4</button>
+      <button class="num-btn" onclick="setpinPress('5')">5</button>
+      <button class="num-btn" onclick="setpinPress('6')">6</button>
+      <button class="num-btn" onclick="setpinPress('7')">7</button>
+      <button class="num-btn" onclick="setpinPress('8')">8</button>
+      <button class="num-btn" onclick="setpinPress('9')">9</button>
+      <button class="num-btn" style="font-size:14px;color:rgba(255,255,255,0.4)" onclick="setpinClear()">✕</button>
+      <button class="num-btn" onclick="setpinPress('0')">0</button>
+      <button class="num-btn" style="font-size:20px" onclick="setpinBack()">⌫</button>
+    </div>
+    <div class="msg" id="msg-setpin"></div>
+    <span class="pin-link" onclick="skipPin()">Пропустить →</span>
+  </div>
+
+  <!-- ══ УСПЕХ ══ -->
+  <div id="screen-success">
+    <span class="suc-icon" id="suc-icon">✅</span>
+    <div class="suc-title" id="suc-title">Добро пожаловать!</div>
+    <div class="suc-sub" id="suc-sub">Переход...</div>
+    <div class="progress-bar"><div class="progress-fill" id="suc-progress"></div></div>
+  </div>
+
+  <div class="card-footer">Портал педагогов дошкольного образования СКО</div>
+</div>
+
+<script>
+/* ══════════════════════════════════════════
+   КОНФИГ
+══════════════════════════════════════════ */
+const SB_URL  = 'https://ljtogliylpubvkckpwyv.supabase.co';
+const SB_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxqdG9nbGl5bHB1YnZrY2twd3l2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMxNzEzODQsImV4cCI6MjA4ODc0NzM4NH0.91EQ_EEfi8X09Vm0jmH12_35R6tf0BwtTGoX3K5lgfc';
+const SALT    = 'pedagog_sko_2025_';
+const TG_BOT  = '8222635506:AAGalT-Y-31jQ6VWKZHBcqqmeGc27M_c1Lk';
+const TG_CHAT = '8129422076';
+
+let _pendingUser = null; // пользователь ожидающий PIN/setpin
+let _pinValue    = '';
+let _setpinStep  = 1;    // 1=ввод, 2=подтверждение
+let _setpinFirst = '';
+
+/* ══ SHA-256 ══ */
+async function sha256(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+/* ══ SUPABASE ══ */
+async function sb(path, opts={}) {
+  const ctrl = new AbortController();
+  const tid  = setTimeout(()=>ctrl.abort(), 8000);
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/${path}`, {
+      headers:{
+        'apikey':SB_ANON,'Authorization':'Bearer '+SB_ANON,
+        'Content-Type':'application/json',
+        'Prefer': opts.prefer||(opts.method==='POST'?'return=representation':'return=minimal'),
+        ...(opts.headers||{})
+      },
+      signal:ctrl.signal,...opts
+    });
+    clearTimeout(tid);
+    if(opts.method==='DELETE'||opts.method==='PATCH') return true;
+    const data=await r.json();
+    if(!r.ok) throw new Error(data.message||data.error||r.statusText);
+    return data;
+  } catch(e){clearTimeout(tid);throw e;}
+}
+
+/* ══ TELEGRAM ══ */
+function tgSend(text) {
+  fetch(`https://api.telegram.org/bot${TG_BOT}/sendMessage`,{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({chat_id:TG_CHAT,text,parse_mode:'HTML'})
+  }).catch(()=>{});
+}
+
+/* ══ TOKEN ══ */
+function genToken(){
+  return Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function saveToken(token){
+  localStorage.setItem('psess_token',token);
+  sessionStorage.setItem('psess_token',token);
+}
+
+/* ══ UI ══ */
+function setLoading(id,on){
+  const b=document.getElementById(id);
+  b.disabled=on; b.classList.toggle('loading',on);
+}
+function showMsg(id,type,text){
+  const el=document.getElementById(id);
+  el.className='msg '+type; el.textContent=text; el.style.display='block';
+  if(type!=='err') setTimeout(()=>el.style.display='none',3000);
+}
+function hideMsg(id){document.getElementById(id).style.display='none';}
+
+function toggleEye(id,btn){
+  const i=document.getElementById(id);
+  i.type=i.type==='password'?'text':'password';
+  btn.textContent=i.type==='password'?'👁':'🙈';
+}
+function checkPwdStr(v){
+  ['pb1','pb2','pb3'].forEach(id=>document.getElementById(id).className='pwd-bar');
+  if(!v) return;
+  const s=v.length>=8&&/[A-Z]/.test(v)&&/[0-9]/.test(v);
+  const m=v.length>=6;
+  if(s){['pb1','pb2','pb3'].forEach(id=>document.getElementById(id).classList.add('s'));}
+  else if(m){document.getElementById('pb1').classList.add('m');document.getElementById('pb2').classList.add('m');}
+  else{document.getElementById('pb1').classList.add('w');}
+}
+
+/* ══ ПЕРЕКЛЮЧЕНИЕ ТАБОВ ══ */
+function switchTab(tab){
+  document.getElementById('panel-login').style.display=tab==='login'?'block':'none';
+  document.getElementById('panel-reg').style.display=tab==='reg'?'block':'none';
+  document.getElementById('tab-login').classList.toggle('active',tab==='login');
+  document.getElementById('tab-reg').classList.toggle('active',tab==='reg');
+  hideMsg('msg-login'); hideMsg('msg-reg');
+}
+
+/* ══ ПОКАЗАТЬ ЭКРАН ══ */
+function showScreen(name){
+  ['auth','pin','setpin','success'].forEach(s=>{
+    document.getElementById('screen-'+s).style.display=s===name?'block':'none';
+  });
+}
+
+/* ══ ИНИЦИАЛИЗАЦИЯ ══ */
+document.addEventListener('DOMContentLoaded',()=>{
+  // Если есть сохранённая сессия — показываем PIN экран
+  if(window._hasSavedSession && window._savedUser){
+    const user = window._savedUser;
+    // Проверяем есть ли PIN у пользователя
+    const hasPinStored = localStorage.getItem('psess_pin_'+user.id);
+    if(hasPinStored){
+      _pendingUser = user;
+      showPinScreen(user);
+    } else {
+      // Нет PIN — сразу на главную (уже авторизован)
+      goToMain(user);
+    }
+  } else {
+    showScreen('auth');
+  }
+});
+
+/* ══ РЕДИРЕКТ ══ */
+function goToMain(user){
+  if(user.role==='admin'){
+    window.location.href='./admin.html';
+  } else {
+    window.location.href='./index.html';
+  }
+}
+
+/* ══════════════════════════════════════════
+   ВХОД
+══════════════════════════════════════════ */
+async function doLogin(){
+  const login = document.getElementById('l-login').value.trim().toLowerCase();
+  const pwd   = document.getElementById('l-pwd').value;
+
+  if(!login){ showMsg('msg-login','err','Введите логин'); document.getElementById('l-login').classList.add('err'); return; }
+  if(!pwd)  { showMsg('msg-login','err','Введите пароль'); document.getElementById('l-pwd').classList.add('err'); return; }
+  ['l-login','l-pwd'].forEach(id=>document.getElementById(id).classList.remove('err'));
+
+  setLoading('btn-login',true);
+  hideMsg('msg-login');
+
+  try {
+    const pwdHash = await sha256(SALT+pwd);
+    const rows = await sb(
+      `pedagog_users?login=eq.${encodeURIComponent(login)}&select=id,login,name,role,password_hash,pin_hash,must_change_password&limit=1`
+    );
+
+    if(!rows||!rows.length){
+      showMsg('msg-login','err','❌ Пользователь не найден');
+      document.getElementById('l-login').classList.add('err');
+      setLoading('btn-login',false); return;
+    }
+
+    const user = rows[0];
+    if(user.password_hash !== pwdHash){
+      showMsg('msg-login','err','❌ Неверный пароль');
+      document.getElementById('l-pwd').classList.add('err');
+      setLoading('btn-login',false); return;
+    }
+
+    setLoading('btn-login',false);
+    _pendingUser = user;
+
+    // Смена пароля?
+    if(user.must_change_password){
+      showChangePwd(user);
+      return;
+    }
+
+    // Админ → PIN из БД
+    if(user.role==='admin' && user.pin_hash){
+      showAdminPin(user);
+      return;
+    }
+
+    // Обычный вход — создаём сессию
+    await createSession(user);
+
+  } catch(e){
+    showMsg('msg-login','err','⚠️ '+e.message);
+    setLoading('btn-login',false);
+  }
+}
+
+/* ══════════════════════════════════════════
+   РЕГИСТРАЦИЯ
+══════════════════════════════════════════ */
+async function doRegister(){
+  const name  = document.getElementById('r-name').value.trim();
+  const login = document.getElementById('r-login').value.trim().toLowerCase();
+  const pwd   = document.getElementById('r-pwd').value;
+  const pwd2  = document.getElementById('r-pwd2').value;
+
+  if(!name) { showMsg('msg-reg','err','Введите имя'); return; }
+  if(!login){ showMsg('msg-reg','err','Введите логин'); return; }
+  if(!/^[a-z0-9_]{3,30}$/.test(login)){
+    showMsg('msg-reg','err','Логин: латиница, цифры, _ (3-30 символов)'); return;
+  }
+  if(pwd.length<6){ showMsg('msg-reg','err','Пароль минимум 6 символов'); return; }
+  if(pwd!==pwd2)  { showMsg('msg-reg','err','Пароли не совпадают'); return; }
+
+  setLoading('btn-reg',true);
+  hideMsg('msg-reg');
+
+  try {
+    // Проверяем занятость логина
+    const ex = await sb(`pedagog_users?login=eq.${encodeURIComponent(login)}&select=id&limit=1`);
+    if(ex&&ex.length){ showMsg('msg-reg','err','❌ Логин уже занят'); setLoading('btn-reg',false); return; }
+
+    const pwdHash = await sha256(SALT+pwd);
+    const newUsers = await sb('pedagog_users',{
+      method:'POST',
+      body:JSON.stringify({login,name,password_hash:pwdHash,pin_hash:null,role:'teacher',must_change_password:false})
+    });
+    const user = Array.isArray(newUsers)?newUsers[0]:newUsers;
+    setLoading('btn-reg',false);
+    _pendingUser = user;
+
+    tgSend(`🎉 Регистрация: <b>${name}</b> (${login})`);
+    // После регистрации — предлагаем создать PIN
+    showSetPin(user);
+
+  } catch(e){
+    showMsg('msg-reg','err','⚠️ '+e.message);
+    setLoading('btn-reg',false);
+  }
+}
+
+/* ══════════════════════════════════════════
+   СОЗДАТЬ СЕССИЮ
+══════════════════════════════════════════ */
+async function createSession(user){
+  const token   = genToken();
+  const expires = new Date(Date.now()+24*3600*1000).toISOString();
+  await sb('user_sessions',{
+    method:'POST',
+    body:JSON.stringify({token,user_id:user.id,login:user.login,name:user.name,role:user.role||'teacher',expires_at:expires})
+  });
+  saveToken(token);
+  sessionStorage.setItem('psess_user',JSON.stringify({id:user.id,login:user.login,name:user.name,role:user.role||'teacher'}));
+  tgSend(`🔑 Вход: <b>${user.name}</b> (${user.login})`);
+  showSuccess(user.name, user.role);
+}
+
+/* ══════════════════════════════════════════
+   УСПЕХ
+══════════════════════════════════════════ */
+function showSuccess(name, role){
+  showScreen('success');
+  const isAdmin = role==='admin';
+  document.getElementById('suc-icon').textContent  = isAdmin?'🛡️':'✅';
+  document.getElementById('suc-title').textContent = `Привет, ${name.split(' ')[0]}!`;
+  document.getElementById('suc-sub').textContent   = isAdmin?'Переход в панель управления...':'Переход на портал...';
+  setTimeout(()=>document.getElementById('suc-progress').style.width='100%', 50);
+  setTimeout(()=>window.location.href=isAdmin?'./admin.html':'./index.html', 2000);
+}
+
+/* ══════════════════════════════════════════
+   СМЕНА ПАРОЛЯ (первый вход)
+══════════════════════════════════════════ */
+function showChangePwd(user){
+  const auth = document.getElementById('screen-auth');
+  auth.innerHTML = `
+    <div style="text-align:center;margin-bottom:16px">
+      <div style="font-size:36px;margin-bottom:6px">🔐</div>
+      <div style="font-size:17px;font-weight:900;color:#fff;margin-bottom:4px">Смена пароля</div>
+      <div style="font-size:13px;color:rgba(255,255,255,0.5)">Это ваш первый вход — придумайте личный пароль</div>
+    </div>
+    <div class="field"><label>Новый пароль</label>
+      <div class="input-wrap">
+        <input type="password" id="cp-pwd" placeholder="Минимум 6 символов" autocomplete="new-password" oninput="checkPwdStr2(this.value)">
+        <button class="eye-btn" onclick="toggleEye('cp-pwd',this)" tabindex="-1">👁</button>
+      </div>
+      <div class="pwd-bars"><div class="pwd-bar" id="cpb1"></div><div class="pwd-bar" id="cpb2"></div><div class="pwd-bar" id="cpb3"></div></div>
+    </div>
+    <div class="field"><label>Повторите пароль</label>
+      <div class="input-wrap">
+        <input type="password" id="cp-pwd2" placeholder="Повторите" autocomplete="new-password">
+        <button class="eye-btn" onclick="toggleEye('cp-pwd2',this)" tabindex="-1">👁</button>
+      </div>
+    </div>
+    <button class="btn-main" id="btn-cp" onclick="doChangePwd()">
+      <span class="btn-txt">Сохранить и войти →</span><div class="spin"></div>
+    </button>
+    <div class="msg" id="msg-cp"></div>`;
+}
+
+function checkPwdStr2(v){
+  ['cpb1','cpb2','cpb3'].forEach(id=>document.getElementById(id).className='pwd-bar');
+  if(!v) return;
+  const s=v.length>=8&&/[A-Z]/.test(v)&&/[0-9]/.test(v);
+  const m=v.length>=6;
+  if(s){['cpb1','cpb2','cpb3'].forEach(id=>document.getElementById(id).classList.add('s'));}
+  else if(m){document.getElementById('cpb1').classList.add('m');document.getElementById('cpb2').classList.add('m');}
+  else document.getElementById('cpb1').classList.add('w');
+}
+
+async function doChangePwd(){
+  const pwd  = document.getElementById('cp-pwd')?.value||'';
+  const pwd2 = document.getElementById('cp-pwd2')?.value||'';
+  if(pwd.length<6){ showMsg('msg-cp','err','Минимум 6 символов'); return; }
+  if(pwd!==pwd2)  { showMsg('msg-cp','err','Пароли не совпадают'); return; }
+  setLoading('btn-cp',true);
+  try {
+    const h = await sha256(SALT+pwd);
+    await sb(`pedagog_users?id=eq.${encodeURIComponent(_pendingUser.id)}`,{
+      method:'PATCH',body:JSON.stringify({password_hash:h,must_change_password:false})
+    });
+    showSetPin(_pendingUser);
+  } catch(e){ showMsg('msg-cp','err','Ошибка: '+e.message); setLoading('btn-cp',false); }
+}
+
+/* ══════════════════════════════════════════
+   PIN ЭКРАН (быстрый вход)
+══════════════════════════════════════════ */
+function showPinScreen(user){
+  showScreen('pin');
+  _pinValue='';
+  document.getElementById('pin-user-name').textContent = user.name.split(' ')[0];
+  const avatars=['😊','🦊','🐼','🦁','🐨','🦋','🐸','🐯'];
+  document.getElementById('pin-user-emoji').textContent = avatars[user.name.charCodeAt(0)%avatars.length];
+  updatePinDots();
+}
+
+/* PIN для АДМИНА (из БД) */
+function showAdminPin(user){
+  showScreen('pin');
+  _pinValue='';
+  _pendingUser = user;
+  document.getElementById('pin-user-name').textContent = 'Администратор';
+  document.getElementById('pin-user-emoji').textContent = '🛡️';
+  updatePinDots();
+}
+
+let _pinValue='';
+function updatePinDots(){
+  for(let i=0;i<4;i++){
+    const d=document.getElementById('pd'+i);
+    if(d){ d.classList.toggle('filled',i<_pinValue.length); d.classList.remove('shake'); }
+  }
+}
+
+function pinPress(d){
+  if(_pinValue.length>=4) return;
+  _pinValue+=d;
+  updatePinDots();
+  if(_pinValue.length===4) setTimeout(checkPin,120);
+}
+function pinBack(){ _pinValue=_pinValue.slice(0,-1); updatePinDots(); hideMsg('msg-pin'); }
+function pinClear(){ _pinValue=''; updatePinDots(); hideMsg('msg-pin'); }
+
+async function checkPin(){
+  const user = _pendingUser || window._savedUser;
+  if(!user){ pinError(); return; }
+
+  const pinHash = await sha256(SALT+_pinValue);
+
+  // Проверяем PIN
+  // 1. PIN в БД (для админа)
+  // 2. PIN в localStorage (для обычного пользователя)
+  let correct = false;
+
+  if(user.pin_hash){
+    correct = (pinHash === user.pin_hash);
+  } else {
+    const stored = localStorage.getItem('psess_pin_'+user.id);
+    correct = (stored && pinHash === stored);
+  }
+
+  if(correct){
+    // PIN верный — создаём новую сессию
+    try {
+      await createSession(user);
+    } catch(e){
+      showMsg('msg-pin','err','Ошибка входа: '+e.message);
+      _pinValue=''; updatePinDots();
+    }
+  } else {
+    pinError();
+  }
+}
+
+function pinError(){
+  for(let i=0;i<4;i++){
+    const d=document.getElementById('pd'+i);
+    if(d){ d.classList.add('shake'); setTimeout(()=>d.classList.remove('shake'),400); }
+  }
+  showMsg('msg-pin','err','❌ Неверный PIN');
+  setTimeout(()=>{ _pinValue=''; updatePinDots(); hideMsg('msg-pin'); },1000);
+}
+
+function forceLogout(){
+  localStorage.removeItem('psess_token');
+  sessionStorage.removeItem('psess_token');
+  sessionStorage.removeItem('psess_user');
+  showScreen('auth');
+  _pendingUser=null;
+  window._hasSavedSession=false;
+}
+
+/* ══════════════════════════════════════════
+   СОЗДАТЬ PIN (после первого входа)
+══════════════════════════════════════════ */
+let _setpinValue='', _setpinFirst='', _setpinStep=1;
+
+function showSetPin(user){
+  _pendingUser=user;
+  _setpinStep=1; _setpinValue=''; _setpinFirst='';
+  showScreen('setpin');
+  updateSetpinDots();
+  document.getElementById('setpin-step').textContent='Придумайте PIN-код из 4 цифр';
+}
+
+function updateSetpinDots(){
+  for(let i=0;i<4;i++){
+    const d=document.getElementById('spd'+i);
+    if(d){ d.classList.toggle('filled',i<_setpinValue.length); }
+  }
+}
+
+function setpinPress(d){
+  if(_setpinValue.length>=4) return;
+  _setpinValue+=d; updateSetpinDots();
+  if(_setpinValue.length===4) setTimeout(processSetpin,120);
+}
+function setpinBack(){ _setpinValue=_setpinValue.slice(0,-1); updateSetpinDots(); }
+function setpinClear(){ _setpinValue=''; updateSetpinDots(); }
+
+async function processSetpin(){
+  if(_setpinStep===1){
+    _setpinFirst=_setpinValue;
+    _setpinValue='';
+    _setpinStep=2;
+    updateSetpinDots();
+    document.getElementById('setpin-step').textContent='Повторите PIN для подтверждения';
+    return;
+  }
+  // Шаг 2 — подтверждение
+  if(_setpinValue!==_setpinFirst){
+    showMsg('msg-setpin','err','PIN не совпадает, попробуйте снова');
+    setTimeout(()=>{
+      _setpinStep=1; _setpinValue=''; _setpinFirst='';
+      updateSetpinDots(); hideMsg('msg-setpin');
+      document.getElementById('setpin-step').textContent='Придумайте PIN-код из 4 цифр';
+    },1200);
+    return;
+  }
+
+  // PIN совпал — сохраняем
+  try {
+    const hash = await sha256(SALT+_setpinValue);
+    // Сохраняем в localStorage (для обычных пользователей)
+    localStorage.setItem('psess_pin_'+_pendingUser.id, hash);
+    // Создаём сессию
+    await createSession(_pendingUser);
+  } catch(e){
+    showMsg('msg-setpin','err','Ошибка: '+e.message);
+    _setpinStep=1; _setpinValue='';
+  }
+}
+
+async function skipPin(){
+  // Пропускаем создание PIN — просто входим
+  try {
+    await createSession(_pendingUser);
+  } catch(e){
+    showScreen('auth');
+  }
+}
+</script>
+</body>
+</html>
